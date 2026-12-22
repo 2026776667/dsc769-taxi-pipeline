@@ -98,3 +98,25 @@ PIPELINE_CONFIGS = {
     "P2": {"spark.sql.shuffle.partitions": "8"},
 }
 REFERENCE_CONFIG = "P1"
+
+# ---------------------------------------------------------------------------
+# Model experiment 
+# ---------------------------------------------------------------------------
+MODEL_SIZE = "S2"            # model input used for modelling (Jan-Jun 2023)
+
+# Chronological split by TARGET hour, [start, end). Validation and test rows may use
+# earlier hours as lag features (that history is known at prediction time), but no
+# target of an earlier split falls after the first forecast origin of the next.
+SPLIT_BOUNDS = {
+    "train":      ("2023-01-01 00:00:00", "2023-05-01 00:00:00"),   # Jan-Apr
+    "validation": ("2023-05-01 00:00:00", "2023-06-01 00:00:00"),   # May
+    "test":       ("2023-06-01 00:00:00", "2023-07-01 00:00:00"),   # Jun
+}
+
+# Trained model: Spark ML random forest. The setting compared is maxDepth.
+RF_MAX_DEPTH_VALUES = [6, 12]
+RF_NUM_TREES = 40
+RF_SUBSAMPLING_RATE = 0.8
+RF_FEATURE_SUBSET = "onethird"
+RANDOM_SEED = 42
+SELECTION_METRIC = "mae"     # lowest validation MAE picks the setting
