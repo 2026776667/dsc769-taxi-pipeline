@@ -1,7 +1,5 @@
 # Report drafts — Member A (Sections 1, 3 and 9, plus related-work candidates)
 
-Fill each **[PLACEHOLDER]** from the files named next to it. Rename the headings to match the exact section titles in the project instructions, and rewrite in your own words where you like.
-
 ---
 
 ## 1. Problem, user decision and SDG link
@@ -45,17 +43,17 @@ Taxis are part of the urban transport system. They complement public transport f
 
 We use the **NYC Taxi & Limousine Commission (TLC) Trip Record Data**: the Yellow Taxi files in Parquet format, plus the TLC Taxi Zone Lookup Table. The data are public and published monthly on the TLC website and NYC Open Data. TLC notes that the trip records are submitted by technology providers, and that it makes no representations about their accuracy.
 
-Files were downloaded on [RETRIEVAL DATE — `download_manifest.json`]. The manifest records each file's URL, size and SHA-256 checksum, and the raw files are kept unchanged.
+Files were downloaded on 21 December 2026. The manifest records each file's URL, size and SHA-256 checksum, and the raw files are kept unchanged.
 
 ### 3.2 Coverage and the two input sizes
 
 | | S1 | S2 |
 |---|---|---|
 | Months | Jan–Mar 2023 | Jan–Jun 2023 |
-| Raw trip rows | [ROWS — `quality_S1.json` → `input.input_rows`] | [ROWS — `quality_S2.json`] |
-| Raw size | [MB] | [MB] |
-| Clean trip rows | [ROWS — `cleaning.clean_rows`] | [ROWS] |
-| Model-input examples | [ROWS — `model_input.rows`] | [ROWS] |
+| Raw trip rows | 9,384,487 | 19,493,620 |
+| Raw size (trip files) | 151.5 MB | 319.4 MB |
+| Clean trip rows | 9,066,048 | 18,851,569 |
+| Model-input examples | 523,633 | 1,098,025 |
 
 - **S1 reuses the Jan–Mar 2023 data** from a member's Assignments 1 and 2. **S2 extends it** with Apr–Jun 2023, so S2 has twice the months of S1, with no duplicated rows.
 - Whole consecutive months keep every zone's hourly history unbroken.
@@ -74,30 +72,34 @@ Because TLC has changed some physical column types between years, each file is r
 
 ### 3.4 Data quality and cleaning
 
-Rules are applied in order, and each record is counted under its first failure. Counts are for S2, from `quality_S2.json` → `cleaning`:
+Rules are applied in order, and each record is counted under its first failure. Counts are for S2:
 
 | Rule | Rows removed | % of raw |
 |---|---|---|
-| Missing pickup time, drop-off time or pickup zone | [N] | [%] |
-| Pickup outside the selected months | [N] | [%] |
-| Pickup zone not in lookup, or zone 264/265 | [N] | [%] |
-| Duration ≤ 0 or > 6 hours | [N] | [%] |
-| Distance ≤ 0 or > 100 miles | [N] | [%] |
-| Negative fare or total (reversal records) | [N] | [%] |
-| Exact duplicate records | [N] | [%] |
-| **Kept** | **[N]** | **[%]** |
+| Missing pickup time, drop-off time or pickup zone | 0 | 0.0000% |
+| Pickup outside the selected months | 101 | 0.0005% |
+| Pickup zone not in lookup, or zone 264/265 | 223,770 | 1.1479% |
+| Duration ≤ 0 or > 6 hours | 23,515 | 0.1206% |
+| Distance ≤ 0 or > 100 miles | 243,488 | 1.2491% |
+| Negative fare or total (reversal records) | 151,177 | 0.7755% |
+| Exact duplicate records | 0 | 0.0000% |
+| **Kept** | **18,851,569** | **96.7064%** |
 
-Justify the thresholds using the raw profile (`raw_profile_S2.csv`): for example, the 99th percentiles of distance and duration, and how many pickups fall outside each file's month.
+The thresholds sit far beyond normal trips, so they remove recording errors rather than real demand:
+- **Distance:** 99% of raw S2 trips are 20.2 miles or shorter. Only 677 are above 100 miles, and the largest recorded value is 342,344.85 miles. Most of this rule's removals are the trips recorded with a distance of 0.
+- **Duration:** 99% of raw S2 trips last 65.6 minutes or less. 17,827 last longer than 6 hours, and 14,186 of those exceed 23 hours, which is not plausible for an ordinary taxi trip.
+- **Dates:** 478 raw pickups fall outside the month of the file they came from, with recorded years as early as 2001. Most of these belong to a neighbouring month inside the study period and are kept. Only the 101 outside January to June 2023 are removed.
+- **Duplicates:** the rule is applied, but no exact duplicates were found.
 
-**True zeros vs unknown hours.** The panel contains every zone × every hour. A zone-hour with no pickups, in an hour when the city had records, is a **true 0**. An hour with no records anywhere is **unknown**. The daylight-saving hour on 12 March 2023, 02:00, should appear as unknown [CONFIRM — `aggregation.hours_without_source_coverage`].
+**True zeros vs unknown hours.** The panel contains every zone × every hour. A zone-hour with no pickups, in an hour when the city had records, is a **true 0**. An hour with no records anywhere is **unknown**. The daylight-saving hour on 12 March 2023, 02:00, is the only unknown hour in the six months. It does not exist in New York local time, and no example uses it as its target hour.
 
 ### 3.5 What the prepared data look like
 
 Charts are in `logs/profile/`:
-- **Daily pickups** (`daily_pickups_S2.png`): describe the weekly pattern and any unusual days.
-- **Hour of day, weekday vs weekend** (`hour_of_day_S2.png`): describe the peaks. This supports the hour-of-day and day-of-week features.
-- **Zone-hour distribution** (`zone_hour_distribution_S2.png`): [X]% of examples have zero pickups, and [Y]% have more than 100. Demand is highly skewed.
-- **Busiest zones** (`top_zones_S2.png`): the 10 busiest zones account for [Z]% of pickups (`prepared_summary_S2.json`). Name them, e.g. airports and Midtown.
+- **Daily pickups** (`daily_pickups_S2.png`): there are 104,152 cleaned pickups per day on average, with a clear weekly pattern. Thursday is the busiest day (114,816 on average), and Monday (89,518) and Sunday (90,699) are the quietest. The five lowest days are all public holidays or next to one: 2 January (62,779), 29 May, Memorial Day (72,636), 1 January (73,213), 20 February, Presidents' Day (76,594) and 16 January, Martin Luther King Jr. Day (76,867). The highest is Thursday 18 May (130,504).
+- **Hour of day, weekday vs weekend** (`hour_of_day_S2.png`): weekday pickups climb from about 330 per hour at 04:00 to a peak of about 7,900 in the 18:00 hour. Weekend demand peaks at about 6,300 in the 17:00 hour and stays high late at night: about 5,300 in the midnight hour, against about 2,000 on weekdays. This supports the hour-of-day and day-of-week features.
+- **Zone-hour distribution** (`zone_hour_distribution_S2.png`): 64.4% of examples have zero pickups, and 6.1% have more than 100. The median is 0, the mean is 16.6 and the maximum is 690. Demand is highly skewed.
+- **Busiest zones** (`top_zones_S2.png`): the 10 busiest zones account for 39.0% of pickups. In order, they are JFK Airport, Upper East Side South, Midtown Center, Upper East Side North, Midtown East, Penn Station/Madison Sq West, LaGuardia Airport, Lincoln Square East, Times Sq/Theatre District and Murray Hill. Manhattan as a whole has 89.8% of pickups.
 
 These patterns explain the choice of features (lags at 1, 24 and 168 hours capture the daily and weekly cycles) and the choice of baseline (same hour last week).
 
@@ -105,9 +107,9 @@ These patterns explain the choice of features (lags at 1, 24 and 168 hours captu
 
 ## 9. Reproducibility
 
-- **Code:** GitHub repository [URL], commit [COMMIT ID]. All settings (months, cleaning thresholds, Spark settings, P1/P2, model settings) are in `src/config.py`.
-- **Data:** downloaded by `src/download_data.py` from the TLC website. The manifest records URL, retrieval date, size and SHA-256. Raw files are unchanged. Outputs are in the group Google Drive [LINK].
-- **Environment:** Google Colab CPU runtime, [CPU MODEL], [N] cores, [N] GB RAM. Python [x.y], Spark [x.y.z], Java [x]. Spark runs in local mode with 8 GB driver memory, session time zone UTC and AQE off. Everything is recorded in `logs/environment*.json`.
+- **Code:** GitHub repository https://github.com/2026776667/dsc769-taxi-pipeline, commit ID recorded in Table 9.1 of the group report. All settings (months, cleaning thresholds, Spark settings, P1/P2, model settings) are in `src/config.py`.
+- **Data:** downloaded by `src/download_data.py` from the TLC website. The manifest records URL, retrieval date, size and SHA-256. Raw files are unchanged. Outputs are in the group Google Drive https://drive.google.com/drive/folders/1gMgFLVh13XFLmkCh4giYlroGRYYviiPP.
+- **Environment:** Google Colab CPU runtime, Intel Xeon at 2.20 GHz, 2 cores, 12.7 GB RAM. Python 3.13.18, Spark 4.2.1, Java 21.0.13.1 (benchmark session, 21 December 2026). Spark runs in local mode with 8 GB driver memory, session time zone UTC and AQE off. Everything is recorded in `logs/environment*.json`.
 - **Order of execution:**
   1. `01_pipeline_colab.ipynb` (pipeline and quality reports)
   2. `04_data_profile_colab.ipynb`
